@@ -686,4 +686,55 @@ router.put("/donations/:id/completed", async (req, res) => {
 });
 
 
+// ======================================================
+// UPDATE DONATION STATUS (unified endpoint used by VendorDashboard)
+// ======================================================
+
+router.put("/donations/:id/status", async (req, res) => {
+    try {
+        const { status } = req.body;
+        const allowedTransitions = {
+            cancelled: { from: "available", timestampField: null },
+            picked_up: { from: "claimed", timestampField: "pickedUpAt" },
+            completed: { from: "picked_up", timestampField: "completedAt" }
+        };
+
+        const transition = allowedTransitions[status];
+        if (!transition) {
+            return res.status(400).json({ error: "Invalid status." });
+        }
+
+        const donation = await Donation.findOne({
+            _id: req.params.id,
+            restaurant: req.user.id
+        });
+
+        if (!donation) {
+            return res.status(404).json({ error: "Donation not found." });
+        }
+
+        if (donation.status !== transition.from) {
+            return res.status(400).json({
+                error: `Donation must be '${transition.from}' before marking as '${status}'.`
+            });
+        }
+
+        donation.status = status;
+        if (transition.timestampField) {
+            donation[transition.timestampField] = new Date();
+        }
+
+        await donation.save();
+
+        res.status(200).json({
+            message: `Donation marked as ${status}.`,
+            donation
+        });
+    } catch (err) {
+        console.log(err);
+        res.status(500).json({ error: "Internal server error." });
+    }
+});
+
+
 module.exports = router;

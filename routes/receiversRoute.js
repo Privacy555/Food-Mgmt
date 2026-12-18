@@ -380,7 +380,7 @@ router.post("/donations/:id/claim", async (req, res) => {
 
 // 8. VIEW MY CLAIMED DONATIONS
 
-router.get("/my-donations", async (req, res) => {
+router.get(["/my-donations", "/my-claims"], async (req, res) => {
     try {
 
         const donations = await Donation.find({
